@@ -1,5 +1,6 @@
 import { parseAsString, useQueryState } from "nuqs";
-import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 interface Room {
   BuildingName: string;
@@ -83,69 +84,44 @@ const getBackgroundColor = (availabilityPercentage: number) => {
   return "bg-red-500";
 };
 
+const fetchRooms = async (): Promise<Room[]> => {
+  const response = await fetch("https://proxy-housing.12458.workers.dev");
+  if (!response.ok) {
+    throw new Error("Failed to fetch room data");
+  }
+  return response.json();
+};
+
 const Dashboard = () => {
-  const [roomData, setRoomData] = useState<Room[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useQueryState("search", parseAsString.withDefault(""));
   const [buildingFilter, setBuildingFilter] = useQueryState("building", parseAsString.withDefault(""));
   const [genderFilter, setGenderFilter] = useQueryState("gender", parseAsString.withDefault(""));
   const [locationFilter, setLocationFilter] = useQueryState("location", parseAsString.withDefault(""));
-  const [intervalDuration, setIntervalDuration] = useState(5); // Default interval duration in minutes
-  const lastFetchTimeRef = useRef(0);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null); // Store the timestamp from API
-  const [timeElapsed, setTimeElapsed] = useState("0s"); // Time elapsed since last update
+  const [intervalDuration, setIntervalDuration] = useState(5); // Refresh interval in minutes
+  const [now, setNow] = useState(() => Date.now());
 
-  const fetchRoomData = async () => {
-    const now = Date.now();
-    if (now - lastFetchTimeRef.current < 1000) {
-      return; // Rate limit: wait at least 1 second between fetches
-    }
-    lastFetchTimeRef.current = now;
+  const {
+    data: roomData = [],
+    isPending,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ["rooms"],
+    queryFn: fetchRooms,
+    refetchInterval: intervalDuration * 60_000,
+  });
 
-    try {
-      const response = await fetch('https://proxy-housing.12458.workers.dev');
-      if (!response.ok) {
-        throw new Error('Failed to fetch room data');
-      }
-      const data: Room[] = await response.json();
-      setRoomData(data);
+  // The most recent LastUpdated timestamp from the data
+  const lastUpdated = roomData.length
+    ? new Date(Math.max(...roomData.map((room) => new Date(room.LastUpdated).getTime())))
+    : null;
+  const timeElapsed = lastUpdated ? formatTimeElapsed(now - lastUpdated.getTime()) : "0s";
 
-      // Get the most recent LastUpdated timestamp from the data
-      if (data.length > 0) {
-        const timestamps = data.map(room => new Date(room.LastUpdated).getTime());
-        const latestTimestamp = new Date(Math.max(...timestamps));
-        setLastUpdated(latestTimestamp);
-      }
-
-      setIsLoading(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setIsLoading(false);
-    }
-  };
-
-  // Update elapsed time counter every second
+  // Tick once per second so the elapsed time stays current
   useEffect(() => {
-    if (!lastUpdated) return;
-
-    const timer = setInterval(() => {
-      const elapsed = Date.now() - lastUpdated.getTime();
-      setTimeElapsed(formatTimeElapsed(elapsed));
-    }, 1000);
-
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [lastUpdated]);
-
-  useEffect(() => {
-    fetchRoomData(); // Initial fetch
-
-    const interval = setInterval(() => {
-      fetchRoomData();
-    }, intervalDuration * 60000); // Convert minutes to milliseconds
-
-    return () => clearInterval(interval); // Clear interval on component unmount
-  }, [intervalDuration]);
+  }, []);
 
   const groupedAndFilteredRooms = (() => {
     const filtered = roomData.filter(room => {
@@ -169,8 +145,8 @@ const Dashboard = () => {
   const buildings = [...new Set(roomData.map(room => room.BuildingName))];
   const genders = [...new Set(roomData.map(room => room.Gender))];
 
-  if (isLoading) return <div className="text-center py-10">Loading...</div>;
-  if (error) return <div className="text-center py-10 text-red-500">Error: {error}</div>;
+  if (isPending) return <div className="text-center py-10">Loading...</div>;
+  if (error) return <div className="text-center py-10 text-red-500">Error: {error.message}</div>;
 
   return (
     <div className="w-full max-w-6xl mx-auto p-4 shadow-lg rounded-lg">
@@ -186,7 +162,7 @@ const Dashboard = () => {
           <span className="font-bold min-w-16 inline-block">{timeElapsed}</span>
         </div>
         <button
-          onClick={fetchRoomData}
+          onClick={() => refetch()}
           className="bg-blue-500 hover:bg-blue-600 cursor-pointer text-white px-3 py-1 rounded-sm text-sm transition-colors"
         >
           Refresh Now

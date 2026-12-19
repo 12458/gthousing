@@ -11,6 +11,7 @@
     "deploy": "pnpm run build && cf deploy"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.8",
     "nuqs": "^2.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
