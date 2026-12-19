@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-linear-to-b from-[#d6dbdc] to-white text-black font-sans;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body {
+      @apply from-black to-black text-white;
+    }
+  }
+}

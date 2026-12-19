@@ -22,14 +22,14 @@ git clone https://github.com/12458/gthousing.git
 cd gthousing
 
 # Install dependencies
-npm install
+pnpm install
 
 # Start the development server
-npm run dev
+pnpm dev
 ```
 
 ### Usage
-1. Open the dashboard at `http://localhost:3000` in your web browser.
+1. Open the dashboard at `http://localhost:5173` in your web browser.
 2. Select your preferred housing type and location.
 3. View real-time availability and subscribe to notifications.
 
